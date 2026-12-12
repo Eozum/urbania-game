@@ -72,7 +72,7 @@ function landscape(id){
    poly('#c4dded',0,-h,w*.5,-h*.5,w*.23,-h*.54,0,-h*.36)
   }
  }
- let cells=[]
+ let cells=[], roads=new Set(), blocked=[]
  for(let a=0;a<size;a++)for(let b=0;b<size;b++){
   let u=a-b,v=a+b-63,x=mid+half*u,y=1152+16*v
   let noise=sin(u*.52+v*.39)*.55+cos(v*.73-u*.29)*.38
@@ -80,7 +80,10 @@ function landscape(id){
    hypot(u*.81,v+3)-10-2.2*sin(u*.32)-2*cos(v*.43),
    Math.max(10-hypot(u+10,v+4),9-hypot(u-11,v-6),7-hypot(u+3,v-19),12-hypot(u-16,v+20),14-hypot(u+25,v-24),12-hypot(u+35,v+11),14-hypot(u-38,v),15-hypot(u,v+40),16-hypot(u-8,v-44))+1.3*sin(v*.65+u*.33)
   ][id]+noise
-  cells.push({x,y,d,u,v,a,b})
+  const index=a+b*64
+  const mountain=id===1&&d>2&&v< -9&&sin(u*.23)+cos(v*.36)>.3
+  if(d<0||mountain)blocked[index]=d<0?'Eau':'Montagne'
+  cells.push({x,y,d,u,v,a,b,index,mountain})
  }
  cells.sort((a,b)=>a.y-b.y)
  // The overview pass records both RNG streams, so culling never changes scenery.
@@ -135,12 +138,16 @@ function landscape(id){
  for(const cell of cells){
   const {x,y,d,u,v}=cell
   if(x<left-145||x>right+145||y<top-55||y>bottom+180)continue
+  if(roads.has(cell.index)){
+   Roads.paint(c,roads,cell.index,x,y)
+   continue
+  }
   if(initial)cell.objectSeed=seed
   else seed=cell.objectSeed
   if(d<.55)continue
   let forest=sin(u*.39+v*.19)+cos(v*.3-u*.16)+rand()*1.7
   c.save();c.translate(x+rand()*16-8,y)
-  if(id===1&&d>2&&v< -9&&sin(u*.23)+cos(v*.36)>.3)peak(58+rand()*115)
+  if(cell.mountain)peak(58+rand()*115)
   else if(d>1.4&&forest>(id===0?1.52:1.04)){
    let s=.65+rand()*.7;c.scale(s,s);tree(id===1||rand()<(id===2?.1:.22))
   }else if(rand()<.05){let s=rand()*.26+.09;c.scale(s,s);peak(45)}
@@ -161,5 +168,12 @@ function landscape(id){
   paint(mid+x-w/2,1152+y-h/2,mid+x+w/2,1152+y+h/2,false)
   c.restore()
  }
- return {sheet,render}
+ function updateRoads(tiles){
+  roads=tiles
+  c=sheet.getContext('2d')
+  detail=fine=0
+  c.clearRect(0,0,sheet.width,sheet.height)
+  paint(0,0,sheet.width,sheet.height,false)
+ }
+ return {sheet,render,blocked,updateRoads}
 }

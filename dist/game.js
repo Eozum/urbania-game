@@ -45,22 +45,23 @@ function draw(){
    ctx.moveTo(s*i*32,i*16-1024);ctx.lineTo(s*(i-64)*32,i*16)
   }ctx.stroke()
  }
+ preview()
  $('#zoom span').textContent=Math.round(100*z)+'%'
  $('#pos').textContent='X '+Math.floor(a+32)+'　Y '+Math.floor(b+32)
 }
 function resize(){
  contours()
- view.width=innerWidth*devicePixelRatio;view.height=innerHeight*devicePixelRatio;draw()
+ view.width=innerWidth*devicePixelRatio;view.height=innerHeight*devicePixelRatio;overlay.width=view.width;overlay.height=view.height;draw()
 }
 function center(){camX=camY=0;z=innerWidth<700?.6:1;draw()}
 function zoom(f,x=innerWidth/2,y=innerHeight/2){
  let next=Math.min(5,Math.max(Math.min(.25,innerWidth/4300,innerHeight/2304),z*f))
  camX+=(x-innerWidth/2)*(1/z-1/next);camY+=(y-innerHeight/2)*(1/z-1/next);z=next;draw()
 }
-function reset(){keys.clear();drag=null}
+function reset(){keys.clear();drag=stroke=pointer=null;preview()}
 function leave(){reset();game.hidden=true;menu.hidden=false;$('footer').hidden=false;world=null}
 function start(){
- world=landscape(selected);menu.hidden=true;$('footer').hidden=true;game.hidden=false
+ world=landscape(selected);menu.hidden=true;$('footer').hidden=true;game.hidden=false;loadRoads()
  $('#back span').textContent=regions[selected][0];center()
 }
 $('#play').onclick=start;$('#back button').onclick=leave
@@ -71,17 +72,126 @@ $('dialog button').onclick=()=>guide.close()
 $('#full').hidden=!document.fullscreenEnabled
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 view.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?20:1),160)*.002),e.clientX,e.clientY)}
+const overlay=$('#overlay'),ink=overlay.getContext('2d'),notice=$('#notice')
+const modes=[...document.querySelectorAll('[data-mode]')]
+const money=n=>n.toLocaleString('fr-FR')+' €'
+let mode='pan',network,stroke=null,pointer=null,storageOK=true
+const sessions=new Map()
+function loadRoads(){
+ const name='urbania.roads.v1.'+selected
+ let saved=[]
+ storageOK=true
+ try{
+  saved=JSON.parse(localStorage.getItem(name)||'[]')
+  if(!Array.isArray(saved))saved=[]
+ }catch{storageOK=false}
+ if(!sessions.has(selected))sessions.set(selected,Roads.network(world.blocked,saved))
+ network=sessions.get(selected)
+ if(network.tiles.size)world.updateRoads(network.tiles)
+ setMode('pan')
+}
+function refresh(){
+ world.updateRoads(network.tiles)
+ try{localStorage.setItem('urbania.roads.v1.'+selected,JSON.stringify([...network.tiles]));storageOK=true}
+ catch{storageOK=false}
+ draw()
+}
+function setMode(next){
+ stroke=drag=pointer=null
+ mode=next
+ for(const button of modes)button.setAttribute('aria-pressed',button.dataset.mode===mode)
+ view.classList.toggle('editing',mode!=='pan')
+ preview()
+}
+for(const button of modes){
+ const tool=button.dataset.mode
+ button.insertAdjacentHTML('beforeend','<span>'+({pan:'Caméra',road:'Route',erase:'Démolir'})[tool]+'</span>')
+ button.onclick=()=>setMode(mode===tool?'pan':tool)
+}
+$('#undo').onclick=()=>{
+ stroke=null
+ if(network.undo())refresh()
+ else preview()
+}
+function tileAt(e){
+ return Roads.pick(camX+(e.clientX-innerWidth/2)/z,camY+(e.clientY-innerHeight/2)/z)
+}
+function preview(){
+ if(!network)return
+ ink.setTransform(1,0,0,1,0,0)
+ ink.clearRect(0,0,overlay.width,overlay.height)
+ $('#cash').textContent=money(network.budget())
+ $('#undo').disabled=!network.history.length
+ const remove=mode==='erase'
+ let text=mode==='pan'?'':remove?'Glisse pour démolir · remboursement intégral':'Glisse pour tracer · 20 € / case'
+ let edit=null
+ if(mode!=='pan'&&pointer&&!drag){
+  const end=tileAt(pointer)
+  edit=network.plan(stroke?.start??end,end,remove)
+  if(edit){
+   const scale=overlay.width/innerWidth*z
+   ink.setTransform(scale,0,0,scale,overlay.width/2-camX*scale,overlay.height/2-camY*scale)
+   for(const i of edit.route){
+    const x=(i%64-(i>>6))*32,y=(i%64+(i>>6)-63)*16
+    const color=edit.error?'#e13323':remove?'#ff8b23':'#0aaf70'
+    ink.beginPath();ink.moveTo(x,y-16);ink.lineTo(x+32,y);ink.lineTo(x,y+16);ink.lineTo(x-32,y);ink.closePath()
+    ink.fillStyle=color+'77';ink.fill()
+    ink.strokeStyle=color;ink.lineWidth=2/z;ink.stroke()
+   }
+   const n=edit.changed.length
+   if(edit.error)text=edit.error+' · tracé impossible'
+   else if(!n)text=remove?'Aucune route':'Route existante'
+   else text=(remove?'Démolir':'Route')+' · '+n+' case'+(n>1?'s':'')+' · '+(remove?'+':'−')+money(Math.abs(edit.cost))
+  }else if(stroke)text='Hors de la carte'
+ }
+ if(!storageOK)text+=' · Sauvegarde locale indisponible'
+ notice.hidden=!text;notice.textContent=text;notice.classList.toggle('invalid',!!edit?.error)
+ return edit
+}
+function cancel(){
+ if(stroke){stroke=pointer=null;preview()}
+ else if(mode!=='pan')setMode('pan')
+ else leave()
+}
+view.oncontextmenu=e=>{e.preventDefault();if(mode!=='pan')cancel()}
 view.onpointerdown=e=>{
- if(drag||e.button>1)return
- view.setPointerCapture(e.pointerId);drag=e;e.preventDefault()
+ if(drag||stroke||e.button>1)return
+ if(mode==='pan'||e.button===1)drag=e
+ else{
+  const start=tileAt(e)
+  if(start<0)return
+  stroke={start,id:e.pointerId}
+  pointer=e
+ }
+ view.setPointerCapture(e.pointerId);e.preventDefault();preview()
 }
 view.onpointermove=e=>{
- if(drag?.pointerId!==e.pointerId)return
- camX+=(drag.clientX-e.clientX)/z;camY+=(drag.clientY-e.clientY)/z;drag=e;draw()
+ if(drag){
+  if(e.pointerId!==drag.pointerId)return
+  camX+=(drag.clientX-e.clientX)/z;camY+=(drag.clientY-e.clientY)/z;drag=e;draw()
+ }else if(mode!=='pan'&&(!stroke||stroke.id===e.pointerId)){
+  pointer=e;preview()
+ }
 }
-view.onlostpointercapture=()=>drag=null
+view.onpointerup=e=>{
+ if(stroke?.id===e.pointerId){
+  pointer=e
+  const edit=preview()
+  stroke=pointer=null
+  if(network.apply(edit))refresh()
+  else if(!edit?.error)preview()
+ }
+ if(drag?.pointerId===e.pointerId){drag=pointer=null;preview()}
+}
+view.onpointerleave=()=>{if(!stroke){pointer=null;preview()}}
+view.onlostpointercapture=e=>{
+ if(stroke?.id===e.pointerId||drag?.pointerId===e.pointerId)reset()
+}
 window.onblur=reset;window.onresize=resize;resize()
 window.onkeydown=e=>{
+ if(!guide.open&&!game.hidden&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+  e.preventDefault();$('#undo').click();return
+ }
  if(guide.open||e.altKey||e.ctrlKey||e.metaKey)return
  let k=e.key.toLowerCase()
  if(game.hidden){
@@ -89,7 +199,8 @@ window.onkeydown=e=>{
   if(k==='enter'&&!e.repeat&&(!e.target.closest('button')||e.target.closest('.card'))){e.preventDefault();start()}
   return
  }
- if(k==='escape')leave()
+ if(k==='escape'){if(!e.repeat)cancel();return}
+ if(['r','b','v'].includes(k)){setMode({r:'road',b:'erase',v:'pan'}[k]);return}
  if(k===' '){e.preventDefault();center()}
  if(k==='g'&&!e.repeat)buttons[3].click()
  if(k==='+'||k==='=')zoom(1.2)
