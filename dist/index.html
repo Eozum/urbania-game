@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Urbania · Exploration</title>
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Urbania · Construction</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173f34;background:#f7f7ed;font:16px 'Trebuchet MS',Arial,sans-serif;user-select:none}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #ffac35;outline-offset:4px}button:hover{filter:brightness(.95)}[hidden]{display:none!important}
 #lines,#view,#game{position:fixed;inset:0;width:100%;height:100%}#lines{z-index:-1}#view{touch-action:none;cursor:grab}#view:active{cursor:grabbing}
@@ -15,14 +15,34 @@ small,.bar,.tool,#play,aside{display:flex;align-items:center;gap:9px}small{margi
 aside,.bar,footer{position:fixed}aside{right:22px;top:20px}.bar,.tool{background:#fffef7;border-radius:15px;box-shadow:0 3px 0 #173f3417,0 4px 14px #143d3210,inset 0 0 0 1px #173f3422}.tool{width:45px;height:45px;justify-content:center}.tool[aria-pressed=true]{background:#205942;color:white}footer{left:24px;bottom:19px;color:#607568;font-size:14px;font-weight:bold}.bar{padding:6px;gap:3px;font-weight:bold}.bar button{height:39px;min-width:39px;display:grid;place-items:center;border-radius:10px}.bar button:hover{background:#e8efdf}#back{left:18px;top:18px;padding-right:18px;gap:12px}#back button{background:#e6efdf}#zoom{bottom:20px;right:22px}#zoom span{min-width:56px;text-align:center;font-size:14px}#pos{bottom:20px;left:22px;padding:15px;font-size:14px}dialog{border:none;border-radius:22px;color:inherit;padding:26px;width:min(400px,90vw);background:#fffef7}dialog::backdrop{background:#092e2466}dialog h2{margin:8px 0 22px}dialog p{display:flex;justify-content:space-between;gap:18px}dialog button{float:right}
 @media(max-width:800px){#cards{width:92vw}.card small{font-size:13px;gap:5px}}
 @media(max-width:700px){#menu{padding:74px 0 40px}#cards{grid-template-columns:1fr;width:min(89vw,430px)}.card{display:grid;grid-template-columns:39% auto;align-content:center;border-radius:16px}.card canvas{height:112px;grid-row:1/3}.card b{align-self:end;margin:0 5% 7px;font-size:18px}.card small{margin:0 5%;align-self:start;flex-wrap:wrap}.check{left:7px;top:7px;right:auto;padding:1px}footer{position:static;text-align:center;margin-bottom:12px}aside{top:10px;right:10px;gap:5px}.tool{width:37px;height:37px}#back{top:9px;left:9px;font-size:14px;padding:3px 9px 3px 3px;gap:5px}#pos{bottom:77px;left:10px}#zoom{right:10px;bottom:12px}#game:not([hidden])~aside #full{display:none}}
+
+#overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#build,#notice{left:50%;transform:translateX(-50%);white-space:nowrap}
+#build{bottom:20px}
+#build button{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-size:15px;font-weight:bold}
+#build button[aria-pressed=true]{background:#206347;color:white}
+#build button:disabled{opacity:.35;cursor:default}
+#cash{padding:0 15px;border-right:1px solid #d6dacd;font-size:15px}
+#notice{position:fixed;bottom:84px;background:#143f35;color:white;border-radius:12px;padding:10px 15px;font-size:14px;box-shadow:0 2px 6px #0002;pointer-events:none}
+#notice.invalid{background:#933b2c}
+#view.editing{cursor:crosshair}
+@media(max-width:1050px){#pos{bottom:82px;left:12px}#zoom{bottom:82px;right:12px}#notice{bottom:142px}#build{bottom:14px}}
+@media(max-width:560px){#build button{padding:0 8px}#build button span{display:none}#cash{padding:0 8px}#pos{display:none}#notice{white-space:normal;width:max-content;max-width:92vw;text-align:center}#zoom{bottom:78px}}
 </style>
 <canvas id="lines"></canvas>
 <main id="menu"><h1><svg viewBox="0 0 110 100"><path fill="#356448" d="M4 62V74L55 99 106 74V62Z"/><path fill="#91c657" d="M4 62L55 37 106 62 55 88Z"/><path fill="#5b9e91" d="M29 56V15L49 5 69 15V56L49 66Z"/><path fill="#275b54" d="M49 25V66L69 56V15Z"/><path fill="#9bd6c3" d="M29 15L49 5 69 15 49 25Z"/><path stroke="#e0f3cf" stroke-width="4" d="M34 25l11 5m-11 5 11 5m-11 5 11 5"/><path fill="#fff1ba" d="M47 70V45L64 25 81 45V70L64 78Z"/><path fill="#df9956" d="M64 78V53L84 43V68Z"/><path fill="#f69747" d="M44 46L55 27 76 17 89 35 67 56Z"/><path fill="#c95835" d="M55 27L76 17 89 35 67 56Z"/><path fill="#255347" d="M52 72V58L59 61V75Z"/><path stroke="#774533" stroke-width="4" d="M23 67V47M91 66V47"/><path fill="#378350" d="M9 55L23 24 37 55 23 62ZM81 55L91 31 102 55 91 61Z"/><path fill="#66b64a" d="M9 55L23 24V62ZM81 55L91 31V61Z"/></svg>Urbania</h1>
 <h2>Choisis ta carte</h2><section id="cards"></section>
-<button id="play"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M3 3Q3 0 6 2L17 9Q19 10 17 12L6 19Q3 20 3 17Z"/></svg>Explorer la carte</button></main>
-<footer>v0.0.2</footer>
-<div id="game" hidden><canvas id="view"></canvas><div class="bar" id="back"><button title="Menu" data-icon="M4 6H20M4 12H20M4 18H20"></button><span></span></div>
+<button id="play"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M3 3Q3 0 6 2L17 9Q19 10 17 12L6 19Q3 20 3 17Z"/></svg>Jouer</button></main>
+<footer>v0.0.3</footer>
+<div id="game" hidden><canvas id="view"></canvas><canvas id="overlay"></canvas>
+<div id="build" class="bar">
+<span id="cash" title="Budget disponible"></span>
+<button title="Déplacer la caméra (V)" data-mode="pan" data-icon="M12 2V22M2 12H22M9 5L12 2 15 5M9 19L12 22 15 19M5 9L2 12 5 15M19 9L22 12 19 15"></button>
+<button title="Route (R) · 20 € par case" data-mode="road" data-icon="M7 3L3 21M17 3L21 21M12 3V6M12 10V13M12 17V21"></button>
+<button title="Démolir (B)" data-mode="erase" data-icon="M4 7H20M9 7V4H15V7M6 7L7 21H17L18 7M10 11V17M14 11V17"></button>
+<button title="Annuler (Ctrl + Z)" id="undo" data-icon="M8 4L3 9 8 14M3 9H14A6 6 0 0 1 14 21H10"></button>
+</div><div id="notice" hidden></div><div class="bar" id="back"><button title="Menu" data-icon="M4 6H20M4 12H20M4 18H20"></button><span></span></div>
 <div class="bar" id="pos"></div><div class="bar" id="zoom"><button title="Dézoomer" data-icon="M5 12H19"></button><span></span><button title="Zoomer" data-icon="M5 12H19M12 5V19"></button><button title="Recentrer" data-icon="M12 2V6M12 18V22M2 12H6M18 12H22M12 5A7 7 0 1 1 11.99 5M12 11V13"></button><button title="Grille" data-icon="M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21"></button></div></div>
 <aside><button class="tool" id="help" title="Commandes" data-icon="M12 2A10 10 0 1 1 11.99 2M9 9A3 3 0 1 1 13 12Q12 12 12 14M12 17V17.2"></button><button class="tool" id="full" title="Plein écran" data-icon="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"></button></aside>
-<dialog id="guide"><button class="tool" title="Fermer" data-icon="M6 6L18 18M6 18L18 6"></button><h2>Commandes</h2><p>Choisir une carte <b>1, 2, 3</b></p><p>Explorer <b>Entrée</b></p><hr><p>Se déplacer <b>ZQSD ou flèches</b></p><p>Déplacer la vue <b>Cliquer-glisser</b></p><p>Zoomer <b>Molette ou + / −</b></p><p>Recentrer <b>Espace</b></p><p>Afficher la grille <b>G</b></p><p>Revenir au menu <b>Échap</b></p></dialog>
-<script src="terrain.js"></script><script src="game.js"></script></html>
+<dialog id="guide"><button class="tool" title="Fermer" data-icon="M6 6L18 18M6 18L18 6"></button><h2>Commandes</h2><p>Choisir une carte <b>1, 2, 3</b></p><p>Jouer <b>Entrée</b></p><hr><p>Se déplacer <b>ZQSD ou flèches</b></p><p>Déplacer la vue <b>Cliquer-glisser</b></p><p>Zoomer <b>Molette ou + / −</b></p><p>Recentrer <b>Espace</b></p><p>Afficher la grille <b>G</b></p><p>Tracer une route <b>R puis glisser</b></p><p>Démolir et rembourser <b>B puis glisser</b></p><p>Annuler le dernier tracé <b>Ctrl + Z</b></p><p>Déplacer en construisant <b>Clic molette</b></p><p>Mode caméra <b>V</b></p><p>Annuler / quitter <b>Échap</b></p></dialog>
+<script src="roads.js"></script><script src="terrain.js"></script><script src="game.js"></script></html>
