@@ -28,21 +28,36 @@ aside,.bar,footer{position:fixed}aside{right:22px;top:20px}.bar,.tool{background
 #view.editing{cursor:crosshair}
 @media(max-width:1050px){#pos{bottom:82px;left:12px}#zoom{bottom:82px;right:12px}#notice{bottom:142px}#build{bottom:14px}}
 @media(max-width:560px){#build button{padding:0 8px}#build button span{display:none}#cash{padding:0 8px}#pos{display:none}#notice{white-space:normal;width:max-content;max-width:92vw;text-align:center}#zoom{bottom:78px}}
+#stats{top:18px;left:50%;transform:translateX(-50%);padding:11px 16px;gap:12px;white-space:nowrap;font-size:14px}
+#stats span{display:flex;align-items:center;gap:5px}
+#stats svg,[data-mode=home] svg,[data-mode=shop] svg,[data-mode=plant] svg{color:var(--tone)}
+#build button[aria-pressed=true] svg{color:white}
+#build [data-mode=home][aria-pressed=true]{background:#26764b}
+#build [data-mode=shop][aria-pressed=true]{background:#216ab3}
+#build [data-mode=plant][aria-pressed=true]{background:#945a10}
+#status{border-left:1px solid #d5dacd;padding-left:12px;font-weight:normal}
+@media(max-width:1420px){#pos{bottom:82px;left:12px}#zoom{bottom:82px;right:12px}#notice{bottom:142px}}
+@media(max-width:920px){#build button span{display:none}#stats{top:73px;padding:8px 12px}#build button{padding:0 10px}}
+@media(max-width:540px){#build button{min-width:32px;padding:0 5px}#cash{padding:0 5px;font-size:13px}#build{gap:1px}#stats{top:60px;font-size:13px;gap:8px}#status{padding-left:8px}#notice{bottom:136px}}
+@media(max-width:350px){#build button{min-width:29px;padding:0 3px}}
 </style>
 <canvas id="lines"></canvas>
 <main id="menu"><h1><svg viewBox="0 0 110 100"><path fill="#356448" d="M4 62V74L55 99 106 74V62Z"/><path fill="#91c657" d="M4 62L55 37 106 62 55 88Z"/><path fill="#5b9e91" d="M29 56V15L49 5 69 15V56L49 66Z"/><path fill="#275b54" d="M49 25V66L69 56V15Z"/><path fill="#9bd6c3" d="M29 15L49 5 69 15 49 25Z"/><path stroke="#e0f3cf" stroke-width="4" d="M34 25l11 5m-11 5 11 5m-11 5 11 5"/><path fill="#fff1ba" d="M47 70V45L64 25 81 45V70L64 78Z"/><path fill="#df9956" d="M64 78V53L84 43V68Z"/><path fill="#f69747" d="M44 46L55 27 76 17 89 35 67 56Z"/><path fill="#c95835" d="M55 27L76 17 89 35 67 56Z"/><path fill="#255347" d="M52 72V58L59 61V75Z"/><path stroke="#774533" stroke-width="4" d="M23 67V47M91 66V47"/><path fill="#378350" d="M9 55L23 24 37 55 23 62ZM81 55L91 31 102 55 91 61Z"/><path fill="#66b64a" d="M9 55L23 24V62ZM81 55L91 31V61Z"/></svg>Urbania</h1>
 <h2>Choisis ta carte</h2><section id="cards"></section>
 <button id="play"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M3 3Q3 0 6 2L17 9Q19 10 17 12L6 19Q3 20 3 17Z"/></svg>Jouer</button></main>
-<footer>v0.0.3</footer>
+<footer>v0.0.4</footer>
 <div id="game" hidden><canvas id="view"></canvas><canvas id="overlay"></canvas>
-<div id="build" class="bar">
+<div id="stats" class="bar"></div><div id="build" class="bar">
 <span id="cash" title="Budget disponible"></span>
 <button title="Déplacer la caméra (V)" data-mode="pan" data-icon="M12 2V22M2 12H22M9 5L12 2 15 5M9 19L12 22 15 19M5 9L2 12 5 15M19 9L22 12 19 15"></button>
 <button title="Route (R) · 20 € par case" data-mode="road" data-icon="M7 3L3 21M17 3L21 21M12 3V6M12 10V13M12 17V21"></button>
+<button title="Résidentiel (1)" data-mode="home" data-icon="M2 11L12 3 22 11M5 10V21H19V10M10 21V14H14V21"></button>
+<button title="Commercial (2)" data-mode="shop" data-icon="M3 10L5 4H19L21 10Q18 15 15 10Q12 15 9 10Q6 15 3 10ZM5 13V21H19V13M10 21V16H14V21"></button>
+<button title="Industriel (3)" data-mode="plant" data-icon="M3 21V11L10 7V12L16 8V13H21V21ZM17 12L18 3H20L21 13M7 17H8M12 17H13M17 17H18"></button>
 <button title="Démolir (B)" data-mode="erase" data-icon="M4 7H20M9 7V4H15V7M6 7L7 21H17L18 7M10 11V17M14 11V17"></button>
 <button title="Annuler (Ctrl + Z)" id="undo" data-icon="M8 4L3 9 8 14M3 9H14A6 6 0 0 1 14 21H10"></button>
 </div><div id="notice" hidden></div><div class="bar" id="back"><button title="Menu" data-icon="M4 6H20M4 12H20M4 18H20"></button><span></span></div>
 <div class="bar" id="pos"></div><div class="bar" id="zoom"><button title="Dézoomer" data-icon="M5 12H19"></button><span></span><button title="Zoomer" data-icon="M5 12H19M12 5V19"></button><button title="Recentrer" data-icon="M12 2V6M12 18V22M2 12H6M18 12H22M12 5A7 7 0 1 1 11.99 5M12 11V13"></button><button title="Grille" data-icon="M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21"></button></div></div>
 <aside><button class="tool" id="help" title="Commandes" data-icon="M12 2A10 10 0 1 1 11.99 2M9 9A3 3 0 1 1 13 12Q12 12 12 14M12 17V17.2"></button><button class="tool" id="full" title="Plein écran" data-icon="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"></button></aside>
-<dialog id="guide"><button class="tool" title="Fermer" data-icon="M6 6L18 18M6 18L18 6"></button><h2>Commandes</h2><p>Choisir une carte <b>1, 2, 3</b></p><p>Jouer <b>Entrée</b></p><hr><p>Se déplacer <b>ZQSD ou flèches</b></p><p>Déplacer la vue <b>Cliquer-glisser</b></p><p>Zoomer <b>Molette ou + / −</b></p><p>Recentrer <b>Espace</b></p><p>Afficher la grille <b>G</b></p><p>Tracer une route <b>R puis glisser</b></p><p>Démolir et rembourser <b>B puis glisser</b></p><p>Annuler le dernier tracé <b>Ctrl + Z</b></p><p>Déplacer en construisant <b>Clic molette</b></p><p>Mode caméra <b>V</b></p><p>Annuler / quitter <b>Échap</b></p></dialog>
-<script src="roads.js"></script><script src="terrain.js"></script><script src="game.js"></script></html>
+<dialog id="guide"><button class="tool" title="Fermer" data-icon="M6 6L18 18M6 18L18 6"></button><h2>Commandes</h2><p>Choisir une carte <b>1, 2, 3</b></p><p>Jouer <b>Entrée</b></p><hr><p>Se déplacer <b>ZQSD ou flèches</b></p><p>Déplacer la vue <b>Cliquer-glisser</b></p><p>Zoomer <b>Molette ou + / −</b></p><p>Recentrer <b>Espace</b></p><p>Afficher la grille <b>G</b></p><p>Tracer une route <b>R puis glisser</b></p><p>Logements, commerces, usines <b>1 / 2 / 3</b></p><p>Glisse pour zoner gratuitement. Seules les parcelles qui longent une route se développent. Un « ! » indique un accès perdu.</p><p>Démolir et rembourser <b>B puis glisser</b></p><p>Annuler le dernier tracé <b>Ctrl + Z</b></p><p>Déplacer en construisant <b>Clic molette</b></p><p>Mode caméra <b>V</b></p><p>Annuler / quitter <b>Échap</b></p></dialog>
+<script src="zones.js"></script><script src="roads.js"></script><script src="terrain.js"></script><script src="game.js"></script></html>

@@ -1,4 +1,4 @@
-# Urbania 0.0.3
+# Urbania 0.0.4
 
 Jeu de construction isométrique en HTML, JavaScript et Canvas 2D. Les trois cartes de 64 × 64 cases sont déterministes.
 
@@ -31,3 +31,11 @@ Chaque carte démarre avec 50 000 €. Une case neuve coûte 20 €. Démolir (B
 Les routes sont enregistrées par carte dans le stockage local du navigateur. Les sauvegardes sont propres à chaque domaine et chaque navigateur. Le budget est recalculé au chargement.
 
 Exécuter aussi `node tests/roads.cjs` pour contrôler la sélection, les raccordements, les obstacles, les coûts et l’annulation.
+
+## Zonage et construction automatique
+
+Sélectionner Résidentiel (1), Commercial (2) ou Industriel (3) et cliquer ou glisser pour définir un rectangle. Le jeu ignore l’eau, les montagnes et les routes. Le zonage est gratuit. Rezoner une parcelle avec une autre catégorie remplace le bâtiment existant. L’outil B supprime aussi les zones. Il faut libérer une zone avant de faire passer une route dessus.
+
+Chaque bâtiment occupe une case. Les parcelles qui partagent un côté avec une route passent du terrain au chantier puis au bâtiment. Le jeu traite cinq parcelles au maximum toutes les 1,5 seconde tant que la carte est visible, hors tracé et aide. La perte d’accès suspend le chantier ou désactive le bâtiment sans le détruire. Le bandeau supérieur compte uniquement les bâtiments achevés et desservis.
+
+La sauvegarde locale par carte inclut les routes, les zones et le stade des chantiers. Une sauvegarde de la v0.0.3 est reprise à la première ouverture. Les tests de zonage sont inclus dans `node tests/roads.cjs`.
