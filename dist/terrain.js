@@ -72,7 +72,7 @@ function landscape(id){
    poly('#c4dded',0,-h,w*.5,-h*.5,w*.23,-h*.54,0,-h*.36)
   }
  }
- let cells=[], roads=new Set(), blocked=[]
+ let cells=[], roads=new Set(), lots=new Map(), blocked=[]
  for(let a=0;a<size;a++)for(let b=0;b<size;b++){
   let u=a-b,v=a+b-63,x=mid+half*u,y=1152+16*v
   let noise=sin(u*.52+v*.39)*.55+cos(v*.73-u*.29)*.38
@@ -138,6 +138,10 @@ function landscape(id){
  for(const cell of cells){
   const {x,y,d,u,v}=cell
   if(x<left-145||x>right+145||y<top-55||y>bottom+180)continue
+  if(lots.has(cell.index)){
+   Zones.paint(c,lots.get(cell.index),cell.index,x,y,Zones.served(roads,cell.index),detail)
+   continue
+  }
   if(roads.has(cell.index)){
    Roads.paint(c,roads,cell.index,x,y)
    continue
@@ -168,10 +172,20 @@ function landscape(id){
   paint(mid+x-w/2,1152+y-h/2,mid+x+w/2,1152+y+h/2,false)
   c.restore()
  }
- function updateRoads(tiles){
+ function updateRoads(tiles,parcels,dirty){
+  lots=parcels
   roads=tiles
   c=sheet.getContext('2d')
   detail=fine=0
+  if(dirty){
+   // Repaint only the affected footprints, including foreground occlusion.
+   for(const i of dirty){
+    const x=mid+32*(i%64-(i>>6))-34,y=1152+16*(i%64+(i>>6)-63)-58
+    c.save();c.beginPath();c.rect(x,y,68,76);c.clip()
+    c.clearRect(x,y,68,76);paint(x,y,x+68,y+76,false);c.restore()
+   }
+   return
+  }
   c.clearRect(0,0,sheet.width,sheet.height)
   paint(0,0,sheet.width,sheet.height,false)
  }

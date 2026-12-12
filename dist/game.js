@@ -79,20 +79,41 @@ let mode='pan',network,stroke=null,pointer=null,storageOK=true
 const sessions=new Map()
 function loadRoads(){
  const name='urbania.roads.v1.'+selected
- let saved=[]
+ let saved=[],zoning=[]
  storageOK=true
  try{
   saved=JSON.parse(localStorage.getItem(name)||'[]')
   if(!Array.isArray(saved))saved=[]
+  const city=JSON.parse(localStorage.getItem('urbania.city.v1.'+selected)||'null')
+  if(Array.isArray(city?.roads)&&Array.isArray(city?.lots)){
+   saved=city.roads;zoning=city.lots
+  }
  }catch{storageOK=false}
- if(!sessions.has(selected))sessions.set(selected,Roads.network(world.blocked,saved))
+ if(!sessions.has(selected))sessions.set(selected,Roads.network(world.blocked,saved,zoning))
  network=sessions.get(selected)
- if(network.tiles.size)world.updateRoads(network.tiles)
+ if(network.tiles.size||network.lots.size)world.updateRoads(network.tiles,network.lots)
+ updateStats()
  setMode('pan')
 }
-function refresh(){
- world.updateRoads(network.tiles)
- try{localStorage.setItem('urbania.roads.v1.'+selected,JSON.stringify([...network.tiles]));storageOK=true}
+function updateStats(){
+ const counts={home:0,shop:0,plant:0}
+ let waiting=0,building=0
+ for(const [i,lot] of network.lots){
+  if(!Zones.served(network.tiles,i))waiting++
+  else if(lot.stage===2)counts[lot.type]++
+  else building++
+ }
+ for(const type of Object.keys(counts))$('#count-'+type).textContent=counts[type]
+ $('#status').textContent=[building?building+' en chantier':'',waiting?waiting+' sans route':''].filter(Boolean).join(' · ')||'Bâtiments actifs'
+}
+function refresh(dirty){
+ world.updateRoads(network.tiles,network.lots,dirty)
+ updateStats()
+ try{
+  const lots=Array.from(network.lots,([i,lot])=>[i,lot.type,lot.stage])
+  localStorage.setItem('urbania.city.v1.'+selected,JSON.stringify({roads:[...network.tiles],lots}))
+  storageOK=true
+ }
  catch{storageOK=false}
  draw()
 }
@@ -105,9 +126,21 @@ function setMode(next){
 }
 for(const button of modes){
  const tool=button.dataset.mode
- button.insertAdjacentHTML('beforeend','<span>'+({pan:'Caméra',road:'Route',erase:'Démolir'})[tool]+'</span>')
+ const label=Zones.types[tool]?.name||({pan:'Caméra',road:'Route',erase:'Démolir'})[tool]
+ if(Zones.valid(tool)){
+  const tone={home:'#228c52',shop:'#2276bf',plant:'#af730d'}[tool]
+  button.style.setProperty('--tone',tone)
+  $('#stats').insertAdjacentHTML('beforeend','<span title="'+label+'" style="--tone:'+tone+'">'+button.innerHTML+'<b id="count-'+tool+'">0</b></span>')
+ }
+ button.insertAdjacentHTML('beforeend','<span>'+label+'</span>')
  button.onclick=()=>setMode(mode===tool?'pan':tool)
 }
+$('#stats').insertAdjacentHTML('beforeend','<span id="status"></span>')
+setInterval(()=>{
+ if(game.hidden||guide.open||document.hidden||stroke||!network)return
+ const dirty=network.grow()
+ if(dirty.length)refresh(dirty)
+},1500)
 $('#undo').onclick=()=>{
  stroke=null
  if(network.undo())refresh()
@@ -124,23 +157,29 @@ function preview(){
  $('#undo').disabled=!network.history.length
  const remove=mode==='erase'
  let text=mode==='pan'?'':remove?'Glisse pour démolir · remboursement intégral':'Glisse pour tracer · 20 € / case'
+ const zone=Zones.types[mode]
+ if(zone)text=zone.name+' · Glisse pour zoner le long d’une route'
  let edit=null
  if(mode!=='pan'&&pointer&&!drag){
   const end=tileAt(pointer)
-  edit=network.plan(stroke?.start??end,end,remove)
+  edit=network.plan(stroke?.start??end,end,remove,mode)
   if(edit){
    const scale=overlay.width/innerWidth*z
    ink.setTransform(scale,0,0,scale,overlay.width/2-camX*scale,overlay.height/2-camY*scale)
    for(const i of edit.route){
     const x=(i%64-(i>>6))*32,y=(i%64+(i>>6)-63)*16
-    const color=edit.error?'#e13323':remove?'#ff8b23':'#0aaf70'
+    const color=edit.error?'#e13323':remove?'#ff8b23':zone?.color||'#0aaf70'
     ink.beginPath();ink.moveTo(x,y-16);ink.lineTo(x+32,y);ink.lineTo(x,y+16);ink.lineTo(x-32,y);ink.closePath()
     ink.fillStyle=color+'77';ink.fill()
     ink.strokeStyle=color;ink.lineWidth=2/z;ink.stroke()
    }
    const n=edit.changed.length
    if(edit.error)text=edit.error+' · tracé impossible'
-   else if(!n)text=remove?'Aucune route':'Route existante'
+   else if(zone){
+    text=n?zone.name+' · '+n+' case'+(n>1?'s':'')+' · '+edit.ready+' avec accès routier':'Zone déjà définie'
+    if(n&&edit.changed.some(i=>network.lots.get(i)?.stage))text+=' · Remplacement'
+   }
+   else if(!n)text=remove?'Rien à démolir':'Route existante'
    else text=(remove?'Démolir':'Route')+' · '+n+' case'+(n>1?'s':'')+' · '+(remove?'+':'−')+money(Math.abs(edit.cost))
   }else if(stroke)text='Hors de la carte'
  }
@@ -200,6 +239,8 @@ window.onkeydown=e=>{
   return
  }
  if(k==='escape'){if(!e.repeat)cancel();return}
+ const zoningKey={Digit1:'home',Digit2:'shop',Digit3:'plant',Numpad1:'home',Numpad2:'shop',Numpad3:'plant'}[e.code]
+ if(zoningKey){setMode(zoningKey);return}
  if(['r','b','v'].includes(k)){setMode({r:'road',b:'erase',v:'pan'}[k]);return}
  if(k===' '){e.preventDefault();center()}
  if(k==='g'&&!e.repeat)buttons[3].click()

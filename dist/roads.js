@@ -13,26 +13,33 @@ const Roads=(()=>{
   if(horizontal){alongA();alongB()}else{alongB();alongA()}
   return result
  }
- function network(blocked,saved=[]){
+ function network(blocked,saved=[],zoning=[]){
   const tiles=new Set(saved.filter(i=>Number.isInteger(i)&&i>=0&&i<4096&&!blocked[i]).slice(0,initial/price))
+  const lots=Zones.restore(zoning,blocked,tiles)
   const history=[]
   const budget=()=>initial-tiles.size*price
-  function plan(start,end,remove=false){
+  function plan(start,end,remove=false,type=null){
    if(start<0||end<0||start>=4096||end>=4096)return null
+   if(Zones.valid(type))return Zones.plan(start,end,type,blocked,tiles,lots)
    const first=Math.abs(start%64-end%64)>=Math.abs((start>>6)-(end>>6))
    let route=path(start,end,first)
    if(!remove&&route.some(i=>blocked[i])){
     const other=path(start,end,!first)
     if(!other.some(i=>blocked[i]))route=other
    }
-   const changed=route.filter(i=>tiles.has(i)===remove)
-   const cost=changed.length*price*(remove?-1:1)
-   const error=remove?'':blocked[route.find(i=>blocked[i])]||(cost>budget()?'Budget insuffisant':'')
+   const changed=route.filter(i=>remove?tiles.has(i)||lots.has(i):!tiles.has(i))
+   const cost=(remove?changed.filter(i=>tiles.has(i)).length:changed.length)*price*(remove?-1:1)
+   const error=remove?'':blocked[route.find(i=>blocked[i])]||(route.some(i=>lots.has(i))?'Zone à démolir':'')||(cost>budget()?'Budget insuffisant':'')
    return {route,changed,cost,error,remove}
   }
   function apply(edit){
    if(!edit||edit.error||!edit.changed.length)return false
-   for(const i of edit.changed)edit.remove?tiles.delete(i):tiles.add(i)
+   edit.previous=edit.changed.map(i=>[i,tiles.has(i),lots.get(i)])
+   for(const i of edit.changed){
+    if(edit.type)lots.set(i,{type:edit.type,stage:0})
+    else if(edit.remove){tiles.delete(i);lots.delete(i)}
+    else tiles.add(i)
+   }
    history.push(edit)
    if(history.length>100)history.shift()
    return true
@@ -40,10 +47,13 @@ const Roads=(()=>{
   function undo(){
    const edit=history.pop()
    if(!edit)return false
-   for(const i of edit.changed)edit.remove?tiles.add(i):tiles.delete(i)
+   for(const [i,road,lot] of edit.previous){
+    road?tiles.add(i):tiles.delete(i)
+    lot?lots.set(i,lot):lots.delete(i)
+   }
    return true
   }
-  return {tiles,budget,history,plan,apply,undo}
+  return {tiles,lots,budget,history,plan,apply,undo,grow:()=>Zones.grow(lots,tiles)}
  }
  const axes=[[1,0],[0,1],[-1,0],[0,-1]]
  function links(tiles,i){
