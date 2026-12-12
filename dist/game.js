@@ -99,7 +99,8 @@ function updateStats(){
  const counts={home:0,shop:0,plant:0}
  let waiting=0,building=0
  for(const [i,lot] of network.lots){
-  if(!Zones.served(network.tiles,i))waiting++
+  if(i!==lot.cells[0])continue
+  if(!Zones.served(network.tiles,i,lot))waiting++
   else if(lot.stage===2)counts[lot.type]++
   else building++
  }
@@ -110,7 +111,7 @@ function refresh(dirty){
  world.updateRoads(network.tiles,network.lots,dirty)
  updateStats()
  try{
-  const lots=Array.from(network.lots,([i,lot])=>[i,lot.type,lot.stage])
+  const lots=Zones.serialize(network.lots)
   localStorage.setItem('urbania.city.v1.'+selected,JSON.stringify({roads:[...network.tiles],lots}))
   storageOK=true
  }
@@ -159,6 +160,13 @@ function preview(){
  let text=mode==='pan'?'':remove?'Glisse pour démolir · remboursement intégral':'Glisse pour tracer · 20 € / case'
  const zone=Zones.types[mode]
  if(zone)text=zone.name+' · Glisse pour zoner le long d’une route'
+ if(mode==='pan'&&pointer&&!drag){
+  const i=tileAt(pointer),l=network.lots.get(i)
+  if(l?.stage){
+   const label=l.stage===1?'Chantier':Zones.types[l.type].names[l.model]
+   text=label+' · '+l.w+' × '+l.h+(Zones.served(network.tiles,i,l)?'':' · Sans route')
+  }
+ }
  let edit=null
  if(mode!=='pan'&&pointer&&!drag){
   const end=tileAt(pointer)
@@ -179,6 +187,7 @@ function preview(){
     text=n?zone.name+' · '+n+' case'+(n>1?'s':'')+' · '+edit.ready+' avec accès routier':'Zone déjà définie'
     if(n&&edit.changed.some(i=>network.lots.get(i)?.stage))text+=' · Remplacement'
    }
+   else if(remove&&n&&!edit.cost)text='Démolir · '+n+' case'+(n>1?'s':'')
    else if(!n)text=remove?'Rien à démolir':'Route existante'
    else text=(remove?'Démolir':'Route')+' · '+n+' case'+(n>1?'s':'')+' · '+(remove?'+':'−')+money(Math.abs(edit.cost))
   }else if(stroke)text='Hors de la carte'
@@ -208,7 +217,7 @@ view.onpointermove=e=>{
  if(drag){
   if(e.pointerId!==drag.pointerId)return
   camX+=(drag.clientX-e.clientX)/z;camY+=(drag.clientY-e.clientY)/z;drag=e;draw()
- }else if(mode!=='pan'&&(!stroke||stroke.id===e.pointerId)){
+ }else if(!stroke||stroke.id===e.pointerId){
   pointer=e;preview()
  }
 }
@@ -220,7 +229,7 @@ view.onpointerup=e=>{
   if(network.apply(edit))refresh()
   else if(!edit?.error)preview()
  }
- if(drag?.pointerId===e.pointerId){drag=pointer=null;preview()}
+ if(drag?.pointerId===e.pointerId){drag=null;pointer=e;preview()}
 }
 view.onpointerleave=()=>{if(!stroke){pointer=null;preview()}}
 view.onlostpointercapture=e=>{
