@@ -137,9 +137,10 @@ function landscape(id){
  }
  for(const cell of cells){
   const {x,y,d,u,v}=cell
-  if(x<left-145||x>right+145||y<top-55||y>bottom+180)continue
+  if(x<left-145||x>right+145||y<top-60||y>bottom+180)continue
   if(lots.has(cell.index)){
-   Zones.paint(c,lots.get(cell.index),cell.index,x,y,Zones.served(roads,cell.index),detail)
+   const lot=lots.get(cell.index)
+   if(cell.index===lot.cells.at(-1))paintBuilding(c,lot,x,y,Zones.served(roads,cell.index,lot),detail)
    continue
   }
   if(roads.has(cell.index)){
@@ -179,10 +180,11 @@ function landscape(id){
   detail=fine=0
   if(dirty){
    // Repaint only the affected footprints, including foreground occlusion.
-   for(const i of dirty){
-    const x=mid+32*(i%64-(i>>6))-34,y=1152+16*(i%64+(i>>6)-63)-58
-    c.save();c.beginPath();c.rect(x,y,68,76);c.clip()
-    c.clearRect(x,y,68,76);paint(x,y,x+68,y+76,false);c.restore()
+   for(const lot of new Set(dirty.map(i=>lots.get(i)))){
+    const i=lot.cells.at(-1)
+    const x=mid+32*(i%64-(i>>6))-68,y=1152+16*(i%64+(i>>6)-63)-125
+    c.save();c.beginPath();c.rect(x,y,136,146);c.clip()
+    c.clearRect(x,y,136,146);paint(x,y,x+136,y+146,false);c.restore()
    }
    return
   }

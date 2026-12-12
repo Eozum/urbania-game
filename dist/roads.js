@@ -27,6 +27,7 @@ const Roads=(()=>{
     const other=path(start,end,!first)
     if(!other.some(i=>blocked[i]))route=other
    }
+   if(remove)route=Zones.expand(route,lots)
    const changed=route.filter(i=>remove?tiles.has(i)||lots.has(i):!tiles.has(i))
    const cost=(remove?changed.filter(i=>tiles.has(i)).length:changed.length)*price*(remove?-1:1)
    const error=remove?'':blocked[route.find(i=>blocked[i])]||(route.some(i=>lots.has(i))?'Zone à démolir':'')||(cost>budget()?'Budget insuffisant':'')
@@ -36,7 +37,7 @@ const Roads=(()=>{
    if(!edit||edit.error||!edit.changed.length)return false
    edit.previous=edit.changed.map(i=>[i,tiles.has(i),lots.get(i)])
    for(const i of edit.changed){
-    if(edit.type)lots.set(i,{type:edit.type,stage:0})
+    if(edit.type)lots.set(i,Zones.parcel(i,edit.type))
     else if(edit.remove){tiles.delete(i);lots.delete(i)}
     else tiles.add(i)
    }
@@ -47,6 +48,13 @@ const Roads=(()=>{
   function undo(){
    const edit=history.pop()
    if(!edit)return false
+   // Growth may since have merged cells across two separate zoning actions.
+   for(const i of edit.changed){
+    const current=lots.get(i)
+    if(current?.cells.length>1){
+     for(const j of current.cells)lots.set(j,Zones.parcel(j,current.type))
+    }
+   }
    for(const [i,road,lot] of edit.previous){
     road?tiles.add(i):tiles.delete(i)
     lot?lots.set(i,lot):lots.delete(i)

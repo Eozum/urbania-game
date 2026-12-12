@@ -1,4 +1,4 @@
-# Urbania 0.0.4
+# Urbania 0.0.5
 
 Jeu de construction isométrique en HTML, JavaScript et Canvas 2D. Les trois cartes de 64 × 64 cases sont déterministes.
 
@@ -36,6 +36,14 @@ Exécuter aussi `node tests/roads.cjs` pour contrôler la sélection, les raccor
 
 Sélectionner Résidentiel (1), Commercial (2) ou Industriel (3) et cliquer ou glisser pour définir un rectangle. Le jeu ignore l’eau, les montagnes et les routes. Le zonage est gratuit. Rezoner une parcelle avec une autre catégorie remplace le bâtiment existant. L’outil B supprime aussi les zones. Il faut libérer une zone avant de faire passer une route dessus.
 
-Chaque bâtiment occupe une case. Les parcelles qui partagent un côté avec une route passent du terrain au chantier puis au bâtiment. Le jeu traite cinq parcelles au maximum toutes les 1,5 seconde tant que la carte est visible, hors tracé et aide. La perte d’accès suspend le chantier ou désactive le bâtiment sans le détruire. Le bandeau supérieur compte uniquement les bâtiments achevés et desservis.
+Les parcelles ou groupes de parcelles qui partagent un côté avec une route passent du terrain au chantier puis au bâtiment. Le jeu traite cinq parcelles au maximum toutes les 1,5 seconde tant que la carte est visible, hors tracé et aide. La perte d’accès suspend le chantier ou désactive le bâtiment sans le détruire. Le bandeau supérieur compte uniquement les bâtiments achevés et desservis.
 
 La sauvegarde locale par carte inclut les routes, les zones et le stade des chantiers. Une sauvegarde de la v0.0.3 est reprise à la première ouverture. Les tests de zonage sont inclus dans `node tests/roads.cjs`.
+
+## Modèles et dimensions
+
+Chaque zone dispose de cinq modèles, sélectionnés à tour de rôle pour varier les silhouettes. Les zones industrielles accueillent une usine textile, un entrepôt logistique, des silos à grains, une fonderie ou un atelier solaire.
+
+À l’ouverture du chantier, le jeu recherche un carré libre de 2 × 2 cases du même type, puis une paire (en privilégiant la profondeur par rapport à la rue), puis une case isolée. Tracer les zones en une fois facilite le regroupement. Une seule case en bord de route suffit. Les bâtiments existants ne sont pas regroupés après coup.
+
+En mode caméra, survoler une case au sol indique le modèle et les dimensions. Le compteur, la désactivation, le rezonage et la démolition traitent le bâtiment entier. Le modèle et les dimensions sont sauvegardés par bâtiment. Les constructions de la v0.0.4 restent sur une case.
